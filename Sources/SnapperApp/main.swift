@@ -57,7 +57,7 @@ enum SnapshotRunner {
                 sc.game.startNewGame()
                 sc.game._setStateForTesting(
                     mode: .playing,
-                    player: PlayerActor(x: 15, y: 52, dx: 1, dy: 0, facing: 3, animPhase: 1),
+                    player: PlayerActor(x: 15, y: 52, dx: -1, dy: 0, facing: 0, animPhase: 1),
                     ghosts: [
                         GhostActor(slot: 0, x: 27, y: 52, dx: 1, dy: 0, facing: 1, state: .frightened, colourMask: 0xFF),
                         GhostActor(slot: 1, x: 39, y: 40, dx: 0, dy: 1, facing: 2, state: .frightened, colourMask: 0x33),

@@ -177,9 +177,9 @@ enum HiResArtwork {
         return out
     }
 
-    // MARK: - Hero Snapper (Glossy 3D Sunlit Gold Sphere, facing RIGHT at rotation = 0)
+    // MARK: - Hero Snapper (Glossy 3D Sunlit Gold Sphere, upright eyes for both left & right)
 
-    static func drawSnapper(in ctx: CGContext, rect: CGRect, mouthAngleRad: CGFloat) {
+    static func drawSnapper(in ctx: CGContext, rect: CGRect, mouthAngleRad: CGFloat, facingLeft: Bool = false) {
         let cs = CGColorSpaceCreateDeviceRGB()
         let cx = rect.midX
         let cy = rect.midY
@@ -187,18 +187,22 @@ enum HiResArtwork {
 
         ctx.saveGState()
 
-        // Outer subtle warm aura
+        // Subtle warm rim aura
         if let g = CGGradient(colorsSpace: cs, colors: [
-            cg(1.0, 0.85, 0.12, 0.35),
+            cg(1.0, 0.85, 0.12, 0.12),
             cg(1.0, 0.65, 0.0, 0.0),
         ] as CFArray, locations: [0, 1]) {
-            ctx.drawRadialGradient(g, startCenter: CGPoint(x: cx, y: cy), startRadius: r * 0.6, endCenter: CGPoint(x: cx, y: cy), endRadius: r * 1.18, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            ctx.drawRadialGradient(g, startCenter: CGPoint(x: cx, y: cy), startRadius: r * 0.65, endCenter: CGPoint(x: cx, y: cy), endRadius: r * 1.15, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         }
 
-        // Body wedge path (facing right: mouth opens symmetrically around angle 0)
+        // Body wedge path (keeps dome highlight & eye upright on top when facing left!)
         let path = CGMutablePath()
         if mouthAngleRad < 0.03 {
             path.addEllipse(in: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
+        } else if facingLeft {
+            path.move(to: CGPoint(x: cx + r * 0.08, y: cy))
+            path.addArc(center: CGPoint(x: cx, y: cy), radius: r, startAngle: .pi + mouthAngleRad, endAngle: .pi - mouthAngleRad, clockwise: false)
+            path.closeSubpath()
         } else {
             path.move(to: CGPoint(x: cx - r * 0.08, y: cy))
             path.addArc(center: CGPoint(x: cx, y: cy), radius: r, startAngle: mouthAngleRad, endAngle: .pi * 2 - mouthAngleRad, clockwise: false)
@@ -209,7 +213,7 @@ enum HiResArtwork {
         ctx.addPath(path)
         ctx.clip()
 
-        // 3D sunlit gold sphere gradient
+        // 3D sunlit gold sphere gradient (lit consistently from upper-left)
         if let g = CGGradient(colorsSpace: cs, colors: [
             cg(1.0, 0.99, 0.72, 1.0),
             cg(1.0, 0.88, 0.12, 1.0),
@@ -238,8 +242,8 @@ enum HiResArtwork {
         ctx.setLineWidth(max(1.5, r * 0.05))
         ctx.strokePath()
 
-        // Sleek dark obsidian eye (upper-front, upright when facing right)
-        let ex = cx + r * 0.10
+        // Sleek dark obsidian eye (always upright on top!)
+        let ex = cx + (facingLeft ? -r * 0.10 : r * 0.10)
         let ey = cy + r * 0.42
         let er = r * 0.12
         ctx.setFillColor(cg(0.08, 0.06, 0.02, 0.92))
@@ -250,9 +254,9 @@ enum HiResArtwork {
         ctx.restoreGState()
     }
 
-    static func renderSnapper(mouthAngle: CGFloat) -> [UInt8] {
+    static func renderSnapper(mouthAngle: CGFloat, facingLeft: Bool = false) -> [UInt8] {
         guard let (ctx, data) = makeCtx(w: 128, h: 128) else { return [] }
-        drawSnapper(in: ctx, rect: CGRect(x: 0, y: 0, width: 128, height: 128), mouthAngleRad: mouthAngle)
+        drawSnapper(in: ctx, rect: CGRect(x: 0, y: 0, width: 128, height: 128), mouthAngleRad: mouthAngle, facingLeft: facingLeft)
         return copyOut(data: data, w: 128, h: 128)
     }
 
@@ -312,9 +316,9 @@ enum HiResArtwork {
 
         ctx.saveGState()
 
-        // Outer neon halo
-        if let hg = CGGradient(colorsSpace: cs, colors: [rimCol.copy(alpha: 0.36)!, cg(0, 0, 0, 0)] as CFArray, locations: [0, 1]) {
-            ctx.drawRadialGradient(hg, startCenter: CGPoint(x: cx, y: rect.midY + h * 0.05), startRadius: w * 0.2, endCenter: CGPoint(x: cx, y: rect.midY), endRadius: w * 0.82, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        // Subtle outer neon halo
+        if let hg = CGGradient(colorsSpace: cs, colors: [rimCol.copy(alpha: 0.12)!, cg(0, 0, 0, 0)] as CFArray, locations: [0, 1]) {
+            ctx.drawRadialGradient(hg, startCenter: CGPoint(x: cx, y: rect.midY + h * 0.05), startRadius: w * 0.2, endCenter: CGPoint(x: cx, y: rect.midY), endRadius: w * 0.78, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         }
 
         // Smooth ghost silhouette path (dome at top, scalloped wavy skirt at bottom)

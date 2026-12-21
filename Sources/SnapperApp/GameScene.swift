@@ -398,10 +398,10 @@ final class GameScene {
 
         let showActors = (game.mode != .title && game.mode != .highScores && game.mode != .controls && !showBriefing)
         if showActors {
-            // Light 0: Snapper golden glow
-            bd.setLight(0, pos: SIMD4(sx, sy, 130, 0.36), col: SIMD4(1.0, 0.78, 0.14, 1.0))
+            // Light 0: Subtle Snapper golden floor reflection
+            bd.setLight(0, pos: SIMD4(sx, sy, 52, 0.09), col: SIMD4(1.0, 0.78, 0.14, 1.0))
 
-            // Lights 1..4: Ghosts
+            // Lights 1..4: Subtle Ghost floor reflections
             let ghostColors: [SIMD4<Float>] = [
                 SIMD4(0.18, 1.0, 0.42, 1.0), // Green
                 SIMD4(1.0, 0.25, 0.90, 1.0), // Magenta
@@ -418,13 +418,13 @@ final class GameScene {
                 case .eaten: col = SIMD4(0.65, 0.85, 1.0, 1.0)
                 case .normal: col = ghostColors[i]
                 }
-                bd.setLight(1 + i, pos: SIMD4(gx, gy, 110, 0.28), col: col)
+                bd.setLight(1 + i, pos: SIMD4(gx, gy, 46, 0.07), col: col)
             }
 
-            // Light 5: Active bonus fruit
+            // Light 5: Subtle active bonus fruit reflection
             if game.fruit.active {
                 let (fx, fy) = logicalToHiResCenter(Double(SnapperGame.fruitX), Double(SnapperGame.fruitY))
-                bd.setLight(5, pos: SIMD4(fx, fy, 95, 0.30), col: SIMD4(1.0, 0.65, 0.20, 1.0))
+                bd.setLight(5, pos: SIMD4(fx, fy, 42, 0.08), col: SIMD4(1.0, 0.65, 0.20, 1.0))
             }
         }
         frame.backdrop = bd
@@ -500,15 +500,24 @@ final class GameScene {
             } else {
                 chompIdx = 2
             }
-            // Snapper sprite faces RIGHT at rot=0; Snapper facing: 0=L, 1=U, 2=D, 3=R
+            // Snapper facing: 0=L (dedicated upright sprite!), 1=U, 2=D, 3=R
+            let spriteName: String
             let rot: Float
             switch game.player.facing & 3 {
-            case 0: rot = .pi
-            case 1: rot = .pi * 0.5
-            case 2: rot = -.pi * 0.5
-            default: rot = 0
+            case 0:
+                spriteName = "snapper_left_\(chompIdx)"
+                rot = 0
+            case 1:
+                spriteName = "snapper_\(chompIdx)"
+                rot = .pi * 0.5
+            case 2:
+                spriteName = "snapper_\(chompIdx)"
+                rot = -.pi * 0.5
+            default:
+                spriteName = "snapper_\(chompIdx)"
+                rot = 0
             }
-            world.sprite("snapper_\(chompIdx)", x: sx, y: sy, w: 48, h: 48, rotation: rot)
+            world.sprite(spriteName, x: sx, y: sy, w: 48, h: 48, rotation: rot)
         }
 
         // 6. VFX particles & shockwave rings

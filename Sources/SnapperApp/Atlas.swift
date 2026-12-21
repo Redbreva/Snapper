@@ -81,10 +81,11 @@ final class Atlas {
         _ = packRGBA(name: "dot", w: 64, h: 64, data: HiResArtwork.renderGlowDot())
         _ = packRGBA(name: "ring", w: 128, h: 128, data: HiResArtwork.renderRing())
 
-        // 2027 Hi-Res Snapper chomp frames (4 smooth jaw angles) & death frames (5)
+        // 2027 Hi-Res Snapper chomp frames (4 smooth jaw angles, upright both right & left) & death frames (5)
         let mouthAngles: [CGFloat] = [0.02, 0.28, 0.56, 0.84]
         for (i, a) in mouthAngles.enumerated() {
-            _ = packRGBA(name: "snapper_\(i)", w: 128, h: 128, data: HiResArtwork.renderSnapper(mouthAngle: a))
+            _ = packRGBA(name: "snapper_\(i)", w: 128, h: 128, data: HiResArtwork.renderSnapper(mouthAngle: a, facingLeft: false))
+            _ = packRGBA(name: "snapper_left_\(i)", w: 128, h: 128, data: HiResArtwork.renderSnapper(mouthAngle: a, facingLeft: true))
         }
         for s in 0..<5 {
             _ = packRGBA(name: "snapper_death_\(s)", w: 128, h: 128, data: HiResArtwork.renderSnapperDeath(stage: s))

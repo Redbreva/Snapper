@@ -223,4 +223,48 @@ final class SnapperCoreTests: XCTestCase {
         XCTAssertEqual(reloaded.entries[0].name, "Mark")
         XCTAssertEqual(reloaded.entries[0].score, 4250)
     }
+
+    func testZeroOffLatticeWallStopsAcrossEntireMaze() {
+        let canvas = MazeCanvas()
+        struct Node: Hashable { let x: Int; let y: Int }
+        var visited = Set<Node>()
+        var queue: [Node] = [Node(x: 39, y: 17)]
+        visited.insert(queue[0])
+        var badStops: [(Int, Int, Direction, Int, Int, Int)] = []
+
+        while !queue.isEmpty {
+            let cur = queue.removeFirst()
+            for dir in Direction.allCases {
+                var cx = cur.x
+                var cy = cur.y
+                var steps = 0
+                while steps < 3 && canvas.canMove(x: cx, y: cy, dir: dir, blockGate: true) {
+                    cx += dir.dx
+                    cy += dir.dy
+                    if cx < -4 { cx = 80 }
+                    else if cx > 80 { cx = -4 }
+                    steps += 1
+                }
+                if steps == 0 {
+                    continue
+                } else if steps == 3 {
+                    let next = Node(x: cx, y: cy)
+                    if cx >= 0 && cx <= 78 && cy >= 0 && cy <= 62 && !visited.contains(next) {
+                        visited.insert(next)
+                        queue.append(next)
+                    }
+                } else {
+                    badStops.append((cur.x, cur.y, dir, steps, cx, cy))
+                }
+            }
+        }
+
+        XCTAssertEqual(visited.count, 248, "Expected all 248 maze lattice nodes to be reachable")
+        XCTAssertTrue(badStops.isEmpty, "Found off-lattice wall stops: \(badStops)")
+
+        // Snapper blocked at colour-9 gate going DOWN, ghosts exit UP freely
+        XCTAssertFalse(canvas.canMove(x: 39, y: 41, dir: .down, blockGate: true))
+        XCTAssertTrue((0..<7).allSatisfy { canvas.canMove(x: 39, y: 31 + $0, dir: .up, blockGate: false) })
+        XCTAssertTrue((0..<3).allSatisfy { canvas.canMove(x: 39, y: 38 + $0, dir: .up, blockGate: false) })
+    }
 }

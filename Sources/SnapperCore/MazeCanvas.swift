@@ -23,6 +23,13 @@ public struct MazeCanvas: Sendable {
         (257 - 4 * logicalY) & 0xFF
     }
 
+    /// Alternate screen Y used by `draw_tile_block` and `read_playfield_colour_alt`:
+    /// exactly 2 scanlines higher than `screenY`.
+    @inline(__always)
+    public static func screenYAlt(_ logicalY: Int) -> Int {
+        (255 - 4 * logicalY) & 0xFF
+    }
+
     /// Static wall & invisible ghost-house gate grid (`160 * 256` logical colours).
     /// Dynamic pellets and power pellets are NOT stored here so ghosts never corrupt them.
     public let staticLayer: [UInt8]
@@ -84,7 +91,8 @@ public struct MazeCanvas: Sendable {
             }
         }
 
-        // 2. 19x25 wall tiles (ignore tile 0x07 power pellet & 0x0F ordinary pellet — rendered dynamically)
+        // 2. 19x25 wall tiles (using exact `screen_address_from_xy_alt` = screenYAlt;
+        //    ignore tile 0x07 power pellet & 0x0F ordinary pellet — rendered dynamically)
         for row in 0..<SnapperAssets.mazeRows {
             for col in 0..<SnapperAssets.mazeCols {
                 let tid = Int(SnapperAssets.mazeLayout[row][col])
@@ -93,7 +101,7 @@ public struct MazeCanvas: Sendable {
                 let lx = 3 + 3 * col
                 let ly = 58 - 3 * row
                 let px0 = Self.screenX(lx)
-                let py0 = Self.screenY(ly)
+                let py0 = Self.screenYAlt(ly)
                 for r in 0..<SnapperAssets.tileHeight {
                     for c in 0..<SnapperAssets.tileWidth {
                         let colVal = tile[r * SnapperAssets.tileWidth + c]
@@ -113,11 +121,17 @@ public struct MazeCanvas: Sendable {
         }
 
         // 4. Invisible one-way ghost-house gate at logical x=39..42, y=37 (colour 9 -> rendered Black)
+        //    plus authentic visible magenta door bar (logical 13) at px=78..85, py=111..114 (`remove_ready_message`).
         let gateY = Self.screenY(37)
         for lx in 39...42 {
             let px = Self.screenX(lx)
             setPx(px, gateY, Self.gateColour)
             setPx(px + 1, gateY, Self.gateColour)
+        }
+        for py in 111...114 {
+            for px in 78...85 {
+                setPx(px, py, 13)
+            }
         }
 
         self.staticLayer = buf
@@ -131,36 +145,27 @@ public struct MazeCanvas: Sendable {
         return staticLayer[py * Self.width + wx]
     }
 
-    /// Exact port of `read_playfield_colour` sampling a pair of pixels across the leading horizontal edge.
-    /// Returns `wallColour` (8) if either pixel is wall, `gateColour` (9) if gate, else 0.
+    /// Exact port of `read_playfield_colour` sampling the left pixel at `(2*x, screenY)`
+    /// and its companion right pixel 1 pixel LEFT at `(2*x - 1, screenY)` (via `SBC #&08`).
     public func readPlayfieldHorizontal(logicalX: Int, logicalY: Int) -> UInt8 {
-        // Horizontal tunnel corridor at y=32 is always open across screen wrap
         if logicalY == 32 && (logicalX < 3 || logicalX >= 77) {
             return 0
         }
         let px = Self.screenX(logicalX)
         let py = Self.screenY(logicalY)
-        // Sample the 2-pixel byte column vertically across actor body (matches original horizontal sampler)
-        for dy in 0..<2 {
-            for dx in 0..<2 {
-                let c = pixel(px: px + dx, py: py + dy)
-                if c == Self.wallColour { return Self.wallColour }
-                if c == Self.gateColour { return Self.gateColour }
-            }
-        }
-        return 0
+        let c1 = pixel(px: px, py: py)
+        if c1 == Self.wallColour { return Self.wallColour }
+        let c2 = pixel(px: px - 1, py: py)
+        return (c2 == Self.wallColour || c2 == Self.gateColour) ? c2 : c1
     }
 
-    /// Exact port of `read_playfield_colour_alt` sampling a pair of pixels across the leading vertical edge.
+    /// Exact port of `read_playfield_colour_alt` sampling `(2*x, screenYAlt)` and `(2*x, screenY)`.
     public func readPlayfieldVertical(logicalX: Int, logicalY: Int) -> UInt8 {
         let px = Self.screenX(logicalX)
-        let py = Self.screenY(logicalY)
-        for dx in 0..<4 {
-            let c = pixel(px: px + dx, py: py)
-            if c == Self.wallColour { return Self.wallColour }
-            if c == Self.gateColour { return Self.gateColour }
-        }
-        return 0
+        let c1 = pixel(px: px, py: Self.screenYAlt(logicalY))
+        if c1 == Self.wallColour { return Self.wallColour }
+        let c2 = pixel(px: px, py: Self.screenY(logicalY))
+        return (c2 == Self.wallColour || c2 == Self.gateColour) ? c2 : c1
     }
 
     /// Exact probe geometry from `AcornSoftSnapperV1.asm` lines 1990–2050:
@@ -323,13 +328,13 @@ public struct MazeCanvas: Sendable {
             }
         }
 
-        // 1. Ordinary pellets
+        // 1. Ordinary pellets (using exact `screenYAlt` matching `draw_tile_block`)
         let pelletTile = SnapperAssets.tiles[0x0F]
         for row in 0..<SnapperAssets.mazeRows {
             for col in 0..<SnapperAssets.mazeCols {
                 if game.pellets[row * SnapperAssets.mazeCols + col] {
                     let px0 = Self.screenX(3 + 3 * col)
-                    let py0 = Self.screenY(58 - 3 * row)
+                    let py0 = Self.screenYAlt(58 - 3 * row)
                     for r in 0..<12 {
                         for c in 0..<6 {
                             if pelletTile[r * 6 + c] != 0 {
@@ -351,7 +356,7 @@ public struct MazeCanvas: Sendable {
         ]
         for (row, col, mask) in powerEntries where (game.powerPelletFlags & mask) != 0 {
             let px0 = Self.screenX(3 + 3 * col)
-            let py0 = Self.screenY(58 - 3 * row)
+            let py0 = Self.screenYAlt(58 - 3 * row)
             for r in 0..<12 {
                 for c in 0..<6 {
                     if powerTile[r * 6 + c] != 0 {

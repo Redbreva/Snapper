@@ -1,0 +1,8 @@
+.DS_Store
+.build/
+assets/AppIcon.icns
+docs/*.png
+Snapper_UserGuide.pdf
+*.dmg
+*.zip
+__pycache__/

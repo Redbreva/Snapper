@@ -36,9 +36,19 @@ public final class SnapperGame: @unchecked Sendable {
     public private(set) var readyTunePlayed: Bool = false
 
     public private(set) var player = PlayerActor()
+    public private(set) var prevPlayer = PlayerActor()
     public private(set) var ghosts: [GhostActor] = []
+    public private(set) var prevGhosts: [GhostActor] = []
     public private(set) var fruit = FruitState()
     public private(set) var popups: [ScorePopup] = []
+
+    /// Fractional progress between the previous and current simulation tick (0...1)
+    /// used by the 2027 Hi-Res renderer for silky-smooth 60+ FPS interpolation.
+    public var tickAlpha: Double {
+        let rate = currentTickRate
+        guard rate > 0 else { return 1.0 }
+        return min(1.0, max(0.0, accumulator * rate))
+    }
 
     public private(set) var deathStage: Int = 0
     public private(set) var levelFlashCounter: Int = 0
@@ -174,6 +184,7 @@ public final class SnapperGame: @unchecked Sendable {
 
     private func resetActorsForLife() {
         player = PlayerActor(x: Self.playerStartX, y: Self.playerStartY, dx: -1, dy: 0, facing: 0, animPhase: 0)
+        prevPlayer = player
         // Exact initial positions from initialise_central_ghosts:
         // slot 0=(45,31) Green(&FF), slot 1=(39,31) Magenta(&33), slot 2=(33,31) Cyan(&FC), slot 3=(39,38) Red(&03)
         let masks: [UInt8] = [0xFF, 0x33, 0xFC, 0x03]
@@ -183,6 +194,7 @@ public final class SnapperGame: @unchecked Sendable {
             GhostActor(slot: 2, x: 33, y: 31, dx: 0, dy: 1, facing: 2, state: .normal, patrolCounter: 0, routePhase: 10, colourMask: masks[2]),
             GhostActor(slot: 3, x: 39, y: 38, dx: 0, dy: 1, facing: 2, state: .normal, patrolCounter: 0, routePhase: 10, colourMask: masks[3]),
         ]
+        prevGhosts = ghosts
     }
 
     /// Advance simulation by wall-clock delta seconds.
@@ -219,6 +231,8 @@ public final class SnapperGame: @unchecked Sendable {
     /// Execute exactly one authentic VIA Timer-1 game tick.
     public func stepTick(input: InputState) {
         guard mode == .playing else { return }
+        prevPlayer = player
+        prevGhosts = ghosts
         pb7Toggle.toggle()
         animCounter &+= 1
 
@@ -766,8 +780,8 @@ public final class SnapperGame: @unchecked Sendable {
         fruit: FruitState? = nil
     ) {
         if let m = mode { self.mode = m }
-        if let p = player { self.player = p }
-        if let g = ghosts { self.ghosts = g }
+        if let p = player { self.player = p; self.prevPlayer = p }
+        if let g = ghosts { self.ghosts = g; self.prevGhosts = g }
         if let s = score { self.score = s }
         if let l = level { self.level = l }
         if let sl = spareLives { self.spareLives = sl }

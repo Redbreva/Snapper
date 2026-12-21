@@ -19,8 +19,8 @@ if [[ ! -x "$BIN_PATH" ]]; then
 fi
 
 APP_NAME="Snapper.app"
-VERSION="0.1.0"
-BUILD_NUM="1"
+VERSION="1.0.0"
+BUILD_NUM="2"
 
 WORK="$(mktemp -d)"
 APP="$WORK/$APP_NAME"
@@ -30,7 +30,13 @@ cp "$BIN_PATH" "$APP/Contents/MacOS/SnapperApp"
 chmod +x "$APP/Contents/MacOS/SnapperApp"
 
 mkdir -p assets
-if [[ ! -f "assets/AppIcon.png" || "$BIN_PATH" -nt "assets/AppIcon.png" ]]; then
+ARTWORK_SRC="assets/AppIcon_artwork.png"
+REFRAMER="$HOME/Developer/BBCGameKit/Tools/reframe_icon.swift"
+if [[ -f "$ARTWORK_SRC" && -f "$REFRAMER" ]]; then
+    if [[ ! -f "assets/AppIcon.png" || "$ARTWORK_SRC" -nt "assets/AppIcon.png" ]]; then
+        swift "$REFRAMER" "$ARTWORK_SRC" "assets/AppIcon.png" 0.04
+    fi
+elif [[ ! -f "assets/AppIcon.png" || "$BIN_PATH" -nt "assets/AppIcon.png" ]]; then
     "$BIN_PATH" --icon "assets/AppIcon.png"
 fi
 

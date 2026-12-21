@@ -31,10 +31,11 @@ enum SnapshotRunner {
         let input = InputManager()
         let audio = AudioEngine()
         audio.enabled = false
+        audio.musicEnabled = false
 
-        let shots: [(String, (GameScene) -> Void)] = [
-            ("title.png", { _ in }),
-            ("gameplay.png", { sc in
+        let shots: [(String, DisplayMode, (GameScene) -> Void)] = [
+            ("00_title.png", .modern, { _ in }),
+            ("01_gameplay_hires.png", .modern, { sc in
                 sc.game.startNewGame()
                 sc.game._setStateForTesting(
                     mode: .playing,
@@ -50,11 +51,9 @@ enum SnapshotRunner {
                     spareLives: 2,
                     fruit: FruitState(active: true, spriteID: 0x0F, timer: 500)
                 )
+                sc.animTime = 0.08
             }),
-            ("controls.png", { sc in
-                sc.game.showControls()
-            }),
-            ("frightened.png", { sc in
+            ("02_energized_hires.png", .modern, { sc in
                 sc.game.startNewGame()
                 sc.game._setStateForTesting(
                     mode: .playing,
@@ -71,23 +70,48 @@ enum SnapshotRunner {
                     energizerTimer: 120,
                     powerPelletFlags: 0xFD
                 )
+                sc.animTime = 0.08
+                sc.vfx.spawnPowerPellet(x: 96, y: 696)
+                sc.vfx.update(dt: 0.22)
             }),
-            ("highscores.png", { sc in
+            ("03_bbc_micro.png", .micro, { sc in
+                sc.game.startNewGame()
+                sc.game._setStateForTesting(
+                    mode: .playing,
+                    player: PlayerActor(x: 30, y: 17, dx: 1, dy: 0, facing: 3, animPhase: 0),
+                    ghosts: [
+                        GhostActor(slot: 0, x: 45, y: 40, dx: 1, dy: 0, facing: 1, state: .normal, colourMask: 0xFF),
+                        GhostActor(slot: 1, x: 39, y: 31, dx: 0, dy: 1, facing: 2, state: .normal, colourMask: 0x33),
+                        GhostActor(slot: 2, x: 24, y: 32, dx: -1, dy: 0, facing: 0, state: .normal, colourMask: 0xFC),
+                        GhostActor(slot: 3, x: 54, y: 17, dx: -1, dy: 0, facing: 0, state: .normal, colourMask: 0x03),
+                    ],
+                    score: 1420,
+                    level: 0,
+                    spareLives: 2,
+                    fruit: FruitState(active: true, spriteID: 0x0F, timer: 500)
+                )
+                sc.animTime = 0.08
+            }),
+            ("04_high_scores.png", .modern, { sc in
                 sc.game.showHighScores()
+            }),
+            ("05_controls.png", .modern, { sc in
+                sc.game.showControls()
             }),
         ]
 
         let frame = FrameData()
         let tmpURL = outputDir.appendingPathComponent(".snap_hs.json")
-        for (name, setup) in shots {
+        for (name, mode, setup) in shots {
             try? FileManager.default.removeItem(at: tmpURL)
             let store = SnapperHighScoreStore(fileURL: tmpURL)
-            if name == "highscores.png" {
+            if name == "04_high_scores.png" {
                 store.insert(name: "Mark", score: 12450, level: 4)
                 store.insert(name: "Acorn", score: 8600, level: 3)
             }
             let game = SnapperGame(highScores: store)
             let sc = GameScene(renderer: renderer, audio: audio, input: input, game: game)
+            sc.displayMode = mode
             sc.hostViewSize = viewSize
             sc.stripRect = layout.strip
             setup(sc)
@@ -95,7 +119,7 @@ enum SnapshotRunner {
             frame.picturePx = layout.picturePixels(viewSize: viewSize, targetWidth: w, targetHeight: h)
 
             guard let cb = renderer.queue.makeCommandBuffer() else { exit(1) }
-            renderer.render(frame: frame, to: target, commandBuffer: cb)
+            renderer.render(frame: frame, to: target, commandBuffer: cb, useSemaphore: false)
             cb.commit()
             cb.waitUntilCompleted()
 
@@ -247,6 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, GameSceneHost {
             appName: "Snapper",
             onPauseResume: { [weak self] in self?.scene?.pressKey(2) },
             onEndGame: { [weak self] in self?.scene?.pressKey(11) },
+            onToggleDisplayMode: { [weak self] in self?.scene?.pressKey(12) },
             onToggleFullScreen: { [weak self] in self?.toggleFullScreen() }
         ))
     }

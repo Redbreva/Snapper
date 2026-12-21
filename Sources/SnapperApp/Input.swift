@@ -34,26 +34,83 @@ final class InputManager {
         bufferTimer = 0
     }
 
-    private func setBuffered(_ dir: Direction) {
+    private func setBuffered(_ dir: Direction, currentTravel: Direction? = nil) {
+        // Never let holding currentTravel overwrite an active perpendicular pre-turn buffer
+        if let cur = currentTravel, dir == cur, let existing = bufferedDir, existing != cur {
+            return
+        }
         bufferedDir = dir
-        bufferTimer = 0.22
+        bufferTimer = 0.35
     }
 
-    func tick(dt: Double) {
+    /// Single-axis dominant direction from the analog thumbstick with hysteresis against current travel.
+    /// Prevents diagonal drift from firing both axes or triggering accidental side-turns.
+    func stickCardinalDirection(lx: Float, ly: Float, currentTravel: Direction?) -> Direction? {
+        if hypot(lx, ly) < 0.30 {
+            return nil
+        }
+        let ax = abs(lx)
+        let ay = abs(ly)
+        if let cur = currentTravel {
+            if cur == .left || cur == .right {
+                if ay > ax * 1.15 {
+                    return ly > 0 ? .up : .down
+                } else {
+                    return lx < 0 ? .left : .right
+                }
+            } else {
+                if ax > ay * 1.15 {
+                    return lx < 0 ? .left : .right
+                } else {
+                    return ly > 0 ? .up : .down
+                }
+            }
+        }
+        if ax >= ay {
+            return lx < 0 ? .left : .right
+        } else {
+            return ly > 0 ? .up : .down
+        }
+    }
+
+    private func controllerDirection(currentTravel: Direction?) -> Direction? {
+        guard controllerSession.isJoystickActive, let pad = controllerMonitor.extendedGamepad else {
+            return nil
+        }
+        // D-pad takes priority if any direction is pressed; if two overlap, prefer perpendicular to currentTravel
+        var dpadDirs: [Direction] = []
+        if pad.dpad.left.isPressed { dpadDirs.append(.left) }
+        if pad.dpad.right.isPressed { dpadDirs.append(.right) }
+        if pad.dpad.up.isPressed { dpadDirs.append(.up) }
+        if pad.dpad.down.isPressed { dpadDirs.append(.down) }
+        if !dpadDirs.isEmpty {
+            if let cur = currentTravel, let perp = dpadDirs.first(where: { $0 != cur && $0 != cur.opposite }) {
+                return perp
+            }
+            return dpadDirs[0]
+        }
+        return stickCardinalDirection(
+            lx: pad.leftThumbstick.xAxis.value,
+            ly: pad.leftThumbstick.yAxis.value,
+            currentTravel: currentTravel
+        )
+    }
+
+    func tick(dt: Double, currentTravel: Direction? = nil) {
+        if let cur = currentTravel, bufferedDir == cur {
+            bufferedDir = nil
+            bufferTimer = 0
+        }
         if bufferTimer > 0 {
             bufferTimer -= dt
             if bufferTimer <= 0 {
                 bufferedDir = nil
             }
         }
-        // Refresh joystick buffer on stick/dpad deflection
-        if controllerSession.isJoystickActive, let pad = controllerMonitor.extendedGamepad {
-            let lx = pad.leftThumbstick.xAxis.value
-            let ly = pad.leftThumbstick.yAxis.value
-            if pad.dpad.left.isPressed || lx < -0.45 { setBuffered(.left) }
-            else if pad.dpad.right.isPressed || lx > 0.45 { setBuffered(.right) }
-            else if pad.dpad.up.isPressed || ly > 0.45 { setBuffered(.up) }
-            else if pad.dpad.down.isPressed || ly < -0.45 { setBuffered(.down) }
+        if let dir = controllerDirection(currentTravel: currentTravel) {
+            if dir != currentTravel {
+                setBuffered(dir, currentTravel: currentTravel)
+            }
         }
     }
 
@@ -114,7 +171,7 @@ final class InputManager {
         heldKeyCodes.remove(code)
     }
 
-    func currentInput() -> InputState {
+    func currentInput(currentTravel: Direction? = nil) -> InputState {
         // Keyboard always works as a safety fallback:
         // Left: ←(123), A(0), Z(6) | Right: →(124), D(2), X(7)
         // Up: ↑(126), W(13), ;(41) | Down: ↓(125), S(1), /(44)
@@ -123,13 +180,13 @@ final class InputManager {
         var up = heldKeyCodes.contains(126) || heldKeyCodes.contains(13) || heldKeyCodes.contains(41)
         var down = heldKeyCodes.contains(125) || heldKeyCodes.contains(1) || heldKeyCodes.contains(44)
 
-        if controllerSession.isJoystickActive, let pad = controllerMonitor.extendedGamepad {
-            let lx = pad.leftThumbstick.xAxis.value
-            let ly = pad.leftThumbstick.yAxis.value
-            if pad.dpad.left.isPressed || lx < -0.45 { left = true }
-            if pad.dpad.right.isPressed || lx > 0.45 { right = true }
-            if pad.dpad.up.isPressed || ly > 0.45 { up = true }
-            if pad.dpad.down.isPressed || ly < -0.45 { down = true }
+        if let dir = controllerDirection(currentTravel: currentTravel) {
+            switch dir {
+            case .left: left = true
+            case .right: right = true
+            case .up: up = true
+            case .down: down = true
+            }
         }
 
         return InputState(left: left, right: right, up: up, down: down, bufferedDirection: bufferedDir)

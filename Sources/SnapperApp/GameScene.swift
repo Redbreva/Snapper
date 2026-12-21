@@ -235,12 +235,19 @@ final class GameScene {
 
     func update(dt: Double, into frame: FrameData) {
         animTime += Float(dt)
-        input.tick(dt: dt)
+        let currentTravel: Direction?
+        if game.player.dx < 0 { currentTravel = .left }
+        else if game.player.dx > 0 { currentTravel = .right }
+        else if game.player.dy > 0 { currentTravel = .up }
+        else if game.player.dy < 0 { currentTravel = .down }
+        else { currentTravel = nil }
+
+        input.tick(dt: dt, currentTravel: currentTravel)
         pollControllerButtons(dt: dt)
 
         input.textEntryActive = (game.mode == .highScoreEntry)
 
-        let inp = input.currentInput()
+        let inp = input.currentInput(currentTravel: currentTravel)
         game.update(dt: dt, input: inp)
 
         let sounds = game.consumeSounds()

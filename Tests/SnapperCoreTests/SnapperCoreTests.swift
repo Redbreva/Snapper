@@ -319,4 +319,76 @@ final class SnapperCoreTests: XCTestCase {
             }
         }
     }
+
+    func testCornerTurningBufferLateSnapAndNoShortCircuit() {
+        let canvas = MazeCanvas()
+        let game = SnapperGame(canvas: canvas, highScores: tempScoreStore())
+
+        // Find a lattice intersection where moving RIGHT continues straight AND UP is also open
+        var junction: (Int, Int)?
+        for y in stride(from: 5, through: 59, by: 3) {
+            for x in stride(from: 6, through: 72, by: 3) {
+                if canvas.canMove(x: x, y: y, dir: .right, blockGate: true) &&
+                    canvas.canMove(x: x, y: y, dir: .up, blockGate: true) &&
+                    canvas.canMove(x: x - 2, y: y, dir: .right, blockGate: true) {
+                    junction = (x, y)
+                    break
+                }
+            }
+            if junction != nil { break }
+        }
+        guard let (jx, jy) = junction else {
+            return XCTFail("Expected a T/cross junction with right and up open")
+        }
+
+        // 1. Holding BOTH right + up while moving right turns UP (no short-circuit)
+        game.startNewGame()
+        game._setStateForTesting(
+            mode: .playing,
+            player: PlayerActor(x: jx, y: jy, dx: 1, dy: 0, facing: Direction.right.snapperFacing),
+            ghosts: []
+        )
+        game.stepTick(input: InputState(right: true, up: true))
+        XCTAssertEqual(game.player.dy, 1, "Holding right+up at a junction must turn UP")
+        XCTAssertEqual(game.player.dx, 0)
+
+        // 2. Pre-turn buffer set 2 units before junction turns UP automatically on arrival
+        game._setStateForTesting(
+            mode: .playing,
+            player: PlayerActor(x: jx - 2, y: jy, dx: 1, dy: 0, facing: Direction.right.snapperFacing),
+            ghosts: []
+        )
+        let bufInput = InputState(right: true, bufferedDirection: .up)
+        for _ in 0..<3 {
+            game.stepTick(input: bufInput)
+        }
+        XCTAssertEqual(game.player.x, jx, "Buffered turn should align onto junction column")
+        XCTAssertGreaterThan(game.player.y, jy, "Buffered turn should climb into UP corridor")
+
+        // 3. Late-turn forgiveness: 1 unit PAST the junction snaps 1 unit back and enters UP corridor
+        game._setStateForTesting(
+            mode: .playing,
+            player: PlayerActor(x: jx + 1, y: jy, dx: 1, dy: 0, facing: Direction.right.snapperFacing),
+            ghosts: []
+        )
+        game.stepTick(input: InputState(up: true, bufferedDirection: .up))
+        XCTAssertEqual(game.player.x, jx, "Late turn should snap 1 unit back onto junction column")
+        XCTAssertEqual(game.player.y, jy + 1, "Late turn should immediately advance into UP corridor")
+        XCTAssertEqual(game.player.dy, 1)
+
+        // 4. Holding straight carries straight past the junction without taking the side route
+        game._setStateForTesting(
+            mode: .playing,
+            player: PlayerActor(x: jx, y: jy, dx: 1, dy: 0, facing: Direction.right.snapperFacing),
+            ghosts: []
+        )
+        game.stepTick(input: InputState(right: true))
+        XCTAssertEqual(game.player.x, jx + 1)
+        XCTAssertEqual(game.player.y, jy)
+
+        // 5. Instant 180-degree reversal mid-corridor works immediately
+        game.stepTick(input: InputState(left: true))
+        XCTAssertEqual(game.player.dx, -1)
+        XCTAssertEqual(game.player.dy, 0)
+    }
 }

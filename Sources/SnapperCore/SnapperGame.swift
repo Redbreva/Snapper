@@ -324,35 +324,77 @@ public final class SnapperGame: @unchecked Sendable {
     }
 
     private func updatePlayerDirection(input: InputState) {
-        let onHRow = (player.y + 1) % 3 == 0
-        let onVCol = player.x >= 2 && player.x < 76 && (player.x % 3 == 0)
+        let currentDir: Direction?
+        if player.dx < 0 { currentDir = .left }
+        else if player.dx > 0 { currentDir = .right }
+        else if player.dy > 0 { currentDir = .up }
+        else if player.dy < 0 { currentDir = .down }
+        else { currentDir = nil }
 
-        func tryTurn(_ dir: Direction) -> Bool {
+        func isAligned(_ x: Int, _ y: Int, for dir: Direction) -> Bool {
             if dir.dx != 0 {
-                guard onHRow else { return false }
-                guard canvas.canMove(x: player.x, y: player.y, dir: dir, blockGate: true) else { return false }
-                player.dx = dir.dx
-                player.dy = 0
-                player.facing = dir.snapperFacing
-                return true
+                return (y + 1) % 3 == 0
             } else {
-                guard onVCol else { return false }
-                guard canvas.canMove(x: player.x, y: player.y, dir: dir, blockGate: true) else { return false }
-                player.dx = 0
+                return x >= 2 && x < 76 && (x % 3 == 0)
+            }
+        }
+
+        func tryTurn(_ dir: Direction, allowLateSnap: Bool) -> Bool {
+            // Exact alignment check
+            if isAligned(player.x, player.y, for: dir) &&
+                canvas.canMove(x: player.x, y: player.y, dir: dir, blockGate: true) {
+                player.dx = dir.dx
                 player.dy = dir.dy
                 player.facing = dir.snapperFacing
                 return true
             }
+
+            // Late-turn forgiveness: if perpendicular to current travel and 1 logical unit
+            // past an intersection, snap back 1 unit onto the lattice and take the turn cleanly.
+            guard allowLateSnap, let cur = currentDir, dir != cur, dir != cur.opposite else {
+                return false
+            }
+            let snapX = player.x - player.dx
+            let snapY = player.y - player.dy
+            if isAligned(snapX, snapY, for: dir) &&
+                canvas.canMove(x: snapX, y: snapY, dir: dir, blockGate: true) {
+                player.x = snapX
+                player.y = snapY
+                player.dx = dir.dx
+                player.dy = dir.dy
+                player.facing = dir.snapperFacing
+                return true
+            }
+            return false
         }
 
-        // Priority 1: buffered turn (makes cornering crisp without breaking the 3-unit lattice)
-        if let buf = input.bufferedDirection {
-            if tryTurn(buf) { return }
+        // Priority 1: buffered direction (if different from current travel)
+        if let buf = input.bufferedDirection, buf != currentDir {
+            if tryTurn(buf, allowLateSnap: true) { return }
         }
-        // Priority 2: currently held directions (allow immediate reversal too)
-        for dir in [Direction.left, .right, .up, .down] {
-            if input.isHeld(dir) && tryTurn(dir) {
+
+        // Priority 2: any held direction perpendicular to current travel
+        // (never let currentDir short-circuit a perpendicular turn)
+        if let cur = currentDir {
+            let perps: [Direction] = (cur == .left || cur == .right) ? [.up, .down] : [.left, .right]
+            for dir in perps {
+                if input.isHeld(dir) && tryTurn(dir, allowLateSnap: true) {
+                    return
+                }
+            }
+            // Priority 3: instant 180-degree corridor reversal
+            if input.isHeld(cur.opposite) && tryTurn(cur.opposite, allowLateSnap: false) {
                 return
+            }
+            // Priority 4: if stopped against a wall, allow any held direction
+            if !canvas.canMove(x: player.x, y: player.y, dir: cur, blockGate: true) {
+                for dir in Direction.allCases where input.isHeld(dir) {
+                    if tryTurn(dir, allowLateSnap: true) { return }
+                }
+            }
+        } else {
+            for dir in Direction.allCases where input.isHeld(dir) {
+                if tryTurn(dir, allowLateSnap: false) { return }
             }
         }
     }

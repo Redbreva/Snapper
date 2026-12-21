@@ -370,7 +370,7 @@ public final class SnapperGame: @unchecked Sendable {
             // Decision lattice check: (x + y + 1) mod 3 == 0
             let gx = ghosts[i].x
             let gy = ghosts[i].y
-            if gx < 3 || gx >= 75 { continue }
+            if gx < 2 || gx >= 76 { continue }
             guard (gx + gy + 1) % 3 == 0 else { continue }
 
             // Central box exit rule: x in 29..46, y in 24..35 -> 7/8 UP, 1/8 random L/R

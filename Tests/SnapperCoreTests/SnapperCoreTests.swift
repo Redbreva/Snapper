@@ -267,4 +267,56 @@ final class SnapperCoreTests: XCTestCase {
         XCTAssertTrue((0..<7).allSatisfy { canvas.canMove(x: 39, y: 31 + $0, dir: .up, blockGate: false) })
         XCTAssertTrue((0..<3).allSatisfy { canvas.canMove(x: 39, y: 38 + $0, dir: .up, blockGate: false) })
     }
+
+    func testGhostsNeverStallInAnyCorner() {
+        let game = SnapperGame(highScores: tempScoreStore())
+        game.startNewGame()
+
+        // 1. Place ghosts in all 4 outer corners + right-hand mid corner facing directly into walls
+        let corners: [(Int, Int, Direction)] = [
+            (3, 59, .left),
+            (75, 59, .right),
+            (3, 5, .left),
+            (75, 5, .right),
+            (75, 23, .right),
+        ]
+        for (x, y, dir) in corners {
+            game._setStateForTesting(
+                mode: .playing,
+                player: PlayerActor(x: 39, y: 17, dx: 0, dy: 0, facing: 0),
+                ghosts: [
+                    GhostActor(slot: 0, x: x, y: y, dx: dir.dx, dy: dir.dy, facing: dir.ghostFacing, state: .normal, colourMask: 0xFF),
+                ]
+            )
+            for _ in 0..<6 {
+                game.stepTick(input: InputState())
+            }
+            let g = game.ghosts[0]
+            XCTAssertTrue(g.x != x || g.y != y, "Ghost stalled in corner (\(x), \(y)) facing \(dir)")
+        }
+
+        // 2. Run 400 live gameplay ticks with ghosts roaming freely (park player outside maze to avoid death)
+        game.startNewGame()
+        game._setStateForTesting(
+            mode: .playing,
+            player: PlayerActor(x: 3, y: 65, dx: 0, dy: 0, facing: 0)
+        )
+        var lastPos = game.ghosts.map { ($0.x, $0.y) }
+        var stallTicks = [Int](repeating: 0, count: game.ghosts.count)
+
+        for tick in 0..<400 {
+            game.stepTick(input: InputState())
+            XCTAssertEqual(game.mode, .playing, "Game unexpectedly left playing mode at tick \(tick)")
+            for i in 0..<game.ghosts.count {
+                let cur = (game.ghosts[i].x, game.ghosts[i].y)
+                if cur == lastPos[i] {
+                    stallTicks[i] += 1
+                    XCTAssertLessThanOrEqual(stallTicks[i], 4, "Ghost \(i) stalled at \(cur) on tick \(tick)")
+                } else {
+                    lastPos[i] = cur
+                    stallTicks[i] = 0
+                }
+            }
+        }
+    }
 }

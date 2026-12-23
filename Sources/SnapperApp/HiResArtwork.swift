@@ -300,8 +300,8 @@ enum HiResArtwork {
         deepCol: CGColor,
         rimCol: CGColor,
         phase: Int,
-        frightened: Bool = false,
-        flashWhite: Bool = false
+        flashWhite: Bool = false,
+        bodyAlpha: CGFloat = 0.76
     ) {
         let cs = CGColorSpaceCreateDeviceRGB()
         let cx = rect.midX
@@ -345,7 +345,10 @@ enum HiResArtwork {
         ctx.addPath(p)
         ctx.clip()
 
-        if let g = CGGradient(colorsSpace: cs, colors: [topCol, midCol, deepCol] as CFArray, locations: [0.0, 0.45, 1.0]) {
+        let gradColors = [topCol, midCol, deepCol].map {
+            bodyAlpha < 1.0 ? ($0.copy(alpha: $0.alpha * bodyAlpha) ?? $0) : $0
+        }
+        if let g = CGGradient(colorsSpace: cs, colors: gradColors as CFArray, locations: [0.0, 0.45, 1.0]) {
             ctx.drawRadialGradient(
                 g,
                 startCenter: CGPoint(x: cx - w * 0.20, y: top - domeR * 0.42),
@@ -363,34 +366,48 @@ enum HiResArtwork {
         ctx.restoreGState()
 
         ctx.addPath(p)
-        ctx.setStrokeColor(rimCol.copy(alpha: 0.90)!)
-        ctx.setLineWidth(max(1.5, w * 0.032))
+        ctx.setStrokeColor(rimCol.copy(alpha: 0.98)!)
+        ctx.setLineWidth(max(1.8, w * 0.038))
         ctx.strokePath()
 
-        // Frightened startled eyes & zigzag neon mouth
-        if frightened {
-            let eyeY = domeCY + domeR * 0.08
-            let eyeCol = flashWhite ? cg(1.0, 0.12, 0.22, 1.0) : cg(1.0, 0.88, 0.96, 1.0)
-            ctx.setFillColor(eyeCol)
-            ctx.fillEllipse(in: CGRect(x: cx - w * 0.24, y: eyeY - w * 0.07, width: w * 0.14, height: w * 0.14))
-            ctx.fillEllipse(in: CGRect(x: cx + w * 0.10, y: eyeY - w * 0.07, width: w * 0.14, height: w * 0.14))
-
-            ctx.setStrokeColor(flashWhite ? cg(1.0, 0.12, 0.22, 1.0) : cg(1.0, 0.28, 0.88, 1.0))
-            ctx.setLineWidth(max(2.2, w * 0.048))
-            ctx.setLineJoin(.round)
-            ctx.setLineCap(.round)
-            let my = domeCY - domeR * 0.44
-            let mx0 = cx - w * 0.30
-            ctx.move(to: CGPoint(x: mx0, y: my))
-            for k in 1...6 {
-                let x = mx0 + (w * 0.60) * CGFloat(k) / 6.0
-                let y = my + ((k % 2 == 0) ? -w * 0.055 : w * 0.055)
-                ctx.addLine(to: CGPoint(x: x, y: y))
-            }
-            ctx.strokePath()
-        }
-
         ctx.restoreGState()
+    }
+
+    static func drawGhostFrightenedFace(in ctx: CGContext, rect: CGRect, flashWhite: Bool) {
+        let cx = rect.midX
+        let w = rect.width * 0.72
+        let h = rect.height * 0.80
+        let top = rect.midY + h * 0.48
+        let domeR = w * 0.5
+        let domeCY = top - domeR
+
+        ctx.saveGState()
+        let eyeY = domeCY + domeR * 0.08
+        let eyeCol = flashWhite ? cg(1.0, 0.12, 0.22, 1.0) : cg(1.0, 0.88, 0.96, 1.0)
+        ctx.setFillColor(eyeCol)
+        ctx.fillEllipse(in: CGRect(x: cx - w * 0.24, y: eyeY - w * 0.07, width: w * 0.14, height: w * 0.14))
+        ctx.fillEllipse(in: CGRect(x: cx + w * 0.10, y: eyeY - w * 0.07, width: w * 0.14, height: w * 0.14))
+
+        ctx.setStrokeColor(flashWhite ? cg(1.0, 0.12, 0.22, 1.0) : cg(1.0, 0.28, 0.88, 1.0))
+        ctx.setLineWidth(max(2.2, w * 0.048))
+        ctx.setLineJoin(.round)
+        ctx.setLineCap(.round)
+        let my = domeCY - domeR * 0.44
+        let mx0 = cx - w * 0.30
+        ctx.move(to: CGPoint(x: mx0, y: my))
+        for k in 1...6 {
+            let x = mx0 + (w * 0.60) * CGFloat(k) / 6.0
+            let y = my + ((k % 2 == 0) ? -w * 0.055 : w * 0.055)
+            ctx.addLine(to: CGPoint(x: x, y: y))
+        }
+        ctx.strokePath()
+        ctx.restoreGState()
+    }
+
+    static func renderGhostFrightenedFace(flashWhite: Bool) -> [UInt8] {
+        guard let (ctx, data) = makeCtx(w: 128, h: 128) else { return [] }
+        drawGhostFrightenedFace(in: ctx, rect: CGRect(x: 0, y: 0, width: 128, height: 128), flashWhite: flashWhite)
+        return copyOut(data: data, w: 128, h: 128)
     }
 
     static func renderGhostBody(slot: Int, phase: Int) -> [UInt8] {
@@ -413,9 +430,9 @@ enum HiResArtwork {
         guard let (ctx, data) = makeCtx(w: 128, h: 128) else { return [] }
         let rect = CGRect(x: 0, y: 0, width: 128, height: 128)
         if flashWhite {
-            drawGhostBody(in: ctx, rect: rect, topCol: cg(1, 1, 1), midCol: cg(0.84, 0.90, 1.0), deepCol: cg(0.45, 0.58, 0.82), rimCol: cg(1, 1, 1), phase: phase, frightened: true, flashWhite: true)
+            drawGhostBody(in: ctx, rect: rect, topCol: cg(1, 1, 1), midCol: cg(0.84, 0.90, 1.0), deepCol: cg(0.45, 0.58, 0.82), rimCol: cg(1, 1, 1), phase: phase, flashWhite: true)
         } else {
-            drawGhostBody(in: ctx, rect: rect, topCol: cg(0.42, 0.62, 1.0), midCol: cg(0.10, 0.24, 0.95), deepCol: cg(0.03, 0.08, 0.42), rimCol: cg(0.35, 0.65, 1.0), phase: phase, frightened: true, flashWhite: false)
+            drawGhostBody(in: ctx, rect: rect, topCol: cg(0.42, 0.62, 1.0), midCol: cg(0.10, 0.24, 0.95), deepCol: cg(0.06, 0.18, 0.65), rimCol: cg(0.35, 0.65, 1.0), phase: phase, flashWhite: false)
         }
         return copyOut(data: data, w: 128, h: 128)
     }

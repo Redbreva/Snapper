@@ -103,6 +103,8 @@ final class Atlas {
             _ = packRGBA(name: "ghost_fright_blue_\(phase)", w: 128, h: 128, data: HiResArtwork.renderGhostFrightened(flashWhite: false, phase: phase))
             _ = packRGBA(name: "ghost_fright_white_\(phase)", w: 128, h: 128, data: HiResArtwork.renderGhostFrightened(flashWhite: true, phase: phase))
         }
+        _ = packRGBA(name: "fright_face_blue", w: 128, h: 128, data: HiResArtwork.renderGhostFrightenedFace(flashWhite: false))
+        _ = packRGBA(name: "fright_face_white", w: 128, h: 128, data: HiResArtwork.renderGhostFrightenedFace(flashWhite: true))
 
         // Ghost eyes (facing 0=L, 1=R, 2=U, 3=D)
         for f in 0..<4 {

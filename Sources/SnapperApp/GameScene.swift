@@ -24,6 +24,8 @@ final class GameScene {
     static let bbcMuted = color(0.60, 0.68, 0.80)
     static let bbcPanelBg = color(0.012, 0.022, 0.072, 0.90)
     static let bbcPanelEdge = color(0.22, 0.62, 1.0, 0.95)
+    /// Premultiplied linear tint for translucent Hi-Res ghost bodies (~38% interior opacity / ~50% rim opacity).
+    static let ghostBodyTint = RGBA(0.62, 0.62, 0.62, 0.50)
 
     weak var host: GameSceneHost?
     let renderer: Renderer
@@ -479,11 +481,13 @@ final class GameScene {
                     let eyeName = "eyes_\(g.routeDirection & 3)"
                     world.sprite(eyeName, x: gx, y: gy, w: 46, h: 46, color: RGBA(1.2, 1.2, 1.2, 1.0))
                 case .frightened:
-                    let prefix = frightenedFlash ? "ghost_fright_white" : "ghost_fright_blue"
+                    let bodyPrefix = frightenedFlash ? "ghost_fright_white" : "ghost_fright_blue"
+                    let faceName = frightenedFlash ? "fright_face_white" : "fright_face_blue"
                     let jitter = frightenedFlash ? sinf(animTime * 48.0) * 1.8 : 0
-                    world.sprite("\(prefix)_\(game.frightenedPhase & 1)", x: gx + jitter, y: gy + hover, w: 48, h: 48)
+                    world.sprite("\(bodyPrefix)_\(game.frightenedPhase & 1)", x: gx + jitter, y: gy + hover, w: 48, h: 48, color: Self.ghostBodyTint)
+                    world.sprite(faceName, x: gx + jitter, y: gy + hover, w: 48, h: 48)
                 case .normal:
-                    world.sprite("ghost_\(min(i, 3))_\(skirtPhase)", x: gx, y: gy + hover, w: 48, h: 48)
+                    world.sprite("ghost_\(min(i, 3))_\(skirtPhase)", x: gx, y: gy + hover, w: 48, h: 48, color: Self.ghostBodyTint)
                     world.sprite("eyes_\(g.facing & 3)", x: gx, y: gy + hover, w: 48, h: 48)
                 }
             }
@@ -650,10 +654,10 @@ final class GameScene {
         b.text("ACORNSOFT  1982", x: cx, y: cy + ph * 0.295, size: 15 * sc, align: .center, color: Self.bbcCyan)
         if hiRes {
             b.glowText("SNAPPER", x: cx, y: cy + ph * 0.175, size: 70 * sc, style: .display, align: .center, color: Self.bbcYellow, glowStrength: 0.9)
-            b.text("2027 HI-RES EDITION  -  VERSION 1.0", x: cx, y: cy + ph * 0.105, size: 15 * sc, align: .center, color: Self.bbcWhite)
+            b.text("2027 HI-RES EDITION  -  VERSION 1.1", x: cx, y: cy + ph * 0.105, size: 15 * sc, align: .center, color: Self.bbcWhite)
         } else {
             b.text("SNAPPER", x: cx, y: cy + ph * 0.175, size: 68 * sc, style: .display, align: .center, color: Self.bbcYellow)
-            b.text("BBC MICRO MODE 2  -  VERSION 1.0", x: cx, y: cy + ph * 0.105, size: 15 * sc, align: .center, color: Self.bbcWhite)
+            b.text("BBC MICRO MODE 2  -  VERSION 1.1", x: cx, y: cy + ph * 0.105, size: 15 * sc, align: .center, color: Self.bbcWhite)
         }
 
         // Showcase hero sprites in Hi-Res title screen
@@ -661,7 +665,7 @@ final class GameScene {
             b.sprite("snapper_2", x: cx - 108 * sc, y: cy + ph * 0.032, w: 46 * sc, h: 46 * sc)
             for (k, slot) in [3, 2, 1, 0].enumerated() {
                 let gx = cx + (-26 + Float(k) * 52) * sc
-                b.sprite("ghost_\(slot)_\((Int(animTime * 4) + k) & 1)", x: gx, y: cy + ph * 0.032, w: 42 * sc, h: 42 * sc)
+                b.sprite("ghost_\(slot)_\((Int(animTime * 4) + k) & 1)", x: gx, y: cy + ph * 0.032, w: 42 * sc, h: 42 * sc, color: Self.ghostBodyTint)
                 b.sprite("eyes_0", x: gx, y: cy + ph * 0.032, w: 42 * sc, h: 42 * sc)
             }
         }

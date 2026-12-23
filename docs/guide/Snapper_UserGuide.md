@@ -1,13 +1,13 @@
 ---
 title: Snapper
-subtitle: macOS Native Edition — Version 1.0
+subtitle: macOS Native Edition — Version 1.1
 cover: images/01_gameplay_hires.png
 cover_alt: Snapper 2027 Hi-Res Edition
 palette: 040B26 1E6BFF FCE820
 ---
 **Snapper** is a faithful native macOS edition of the beloved 1982 **Acornsoft** BBC Micro maze classic by **Jonathan Griffiths**. Navigate the neon corridor maze, gobble every emerald energy pearl, dodge the four pursuing ghosts, and turn the tables with pulsing corner power orbs.
 
-Version **1.0** delivers both the full **2027 Hi-Res HDR** presentation — sculpted neon-beveled walls, glossy 3D characters, dynamic lighting, stereo synthwave music, and smooth 60 FPS motion — and an instant live toggle (**F12** or **G**) back to the authentic **1982 BBC Micro MODE 2** look and sound.
+Version **1.1** delivers both the full **2027 Hi-Res HDR** presentation — sculpted neon-beveled walls, glossy 3D characters, dynamic lighting, stereo synthwave music, and smooth 60 FPS motion — and an instant live toggle (**F12** or **G**) back to the authentic **1982 BBC Micro MODE 2** look and sound.
 
 # Background
 

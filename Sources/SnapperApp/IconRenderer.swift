@@ -101,7 +101,8 @@ enum IconRenderer {
                         midCol: CGColor(red: 0.98, green: 0.14, blue: 0.16, alpha: 1),
                         deepCol: CGColor(red: 0.42, green: 0.03, blue: 0.06, alpha: 1),
                         rimCol: CGColor(red: 1.0, green: 0.48, blue: 0.42, alpha: 1),
-                        phase: 0
+                        phase: 0,
+                        bodyAlpha: 0.52
                     )
                 } else {
                     HiResArtwork.drawGhostBody(
@@ -110,7 +111,8 @@ enum IconRenderer {
                         midCol: CGColor(red: 0.05, green: 0.84, blue: 0.98, alpha: 1),
                         deepCol: CGColor(red: 0.02, green: 0.32, blue: 0.52, alpha: 1),
                         rimCol: CGColor(red: 0.50, green: 0.98, blue: 1.0, alpha: 1),
-                        phase: 1
+                        phase: 1,
+                        bodyAlpha: 0.52
                     )
                 }
                 let cx = r.midX, ey = r.midY + r.height * 0.11

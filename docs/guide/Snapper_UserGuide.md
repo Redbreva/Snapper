@@ -1,13 +1,13 @@
 ---
 title: Snapper
-subtitle: macOS Native Edition — Version 1.1
+subtitle: macOS Native Edition — Version 1.2
 cover: images/01_gameplay_hires.png
 cover_alt: Snapper 2027 Hi-Res Edition
 palette: 040B26 1E6BFF FCE820
 ---
 **Snapper** is a faithful native macOS edition of the beloved 1982 **Acornsoft** BBC Micro maze classic by **Jonathan Griffiths**. Navigate the neon corridor maze, gobble every emerald energy pearl, dodge the four pursuing ghosts, and turn the tables with pulsing corner power orbs.
 
-Version **1.1** delivers both the full **2027 Hi-Res HDR** presentation — sculpted neon-beveled walls, glossy 3D characters, dynamic lighting, stereo synthwave music, and smooth 60 FPS motion — and an instant live toggle (**F12** or **G**) back to the authentic **1982 BBC Micro MODE 2** look and sound.
+This edition delivers both the full **2027 Hi-Res HDR** presentation — sculpted neon-beveled walls, glossy 3D characters, dynamic lighting, stereo synthwave music, and smooth 60 FPS motion — and an instant live toggle (**F12** or **G**) back to the authentic **1982 BBC Micro MODE 2** look and sound.
 
 # Background
 
@@ -71,7 +71,7 @@ The keyboard always works. When a DualSense or Xbox controller is connected, pre
 
 # Display, Audio & Saves
 
-- **Display Modes:** Press **F12** (or **G**) at any time to switch live between **2027 Hi-Res HDR** and the authentic **1982 BBC Micro MODE 2** display. Press **F10** to toggle full screen.
+- **Display Modes:** Press **F12** (or **G**) at any time to switch live between **2027 Hi-Res HDR** and the authentic **1982 BBC Micro MODE 2** display. Press **F10** to toggle full screen. The first time you play, the game starts in the BBC Micro picture; after that it starts in whichever you used last.
 - **Audio:** Stereo sound effects (**F3**) and procedural synthwave music (**F4**) adapt automatically to the selected mode — smooth synth/bell tones in Hi-Res, authentic square-wave and LFSR chip audio in BBC mode.
 - **Top Eight High Scores:** Saved automatically in `~/Library/Application Support/Snapper/highscores.json` (default table seeded to 1000 points, matching the 1982 original).
 

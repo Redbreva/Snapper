@@ -2,13 +2,14 @@
 # Usage: ./package_release.sh [version]   -> .dmg, .zip and checksums in ~/Developer/Builds/Snapper/dist
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION="${1:-1.1}"
+VERSION="${1:-1.2}"
 NAME="Snapper-v${VERSION}-macOS-arm64"
 BUILD_DIR="${SNAPPER_BUILD_DIR:-$HOME/Developer/Builds/Snapper}"
 DIST="$BUILD_DIR/dist"
 APP="$BUILD_DIR/Snapper.app"
 
 ./bundle_app.sh
+python3 docs/guide/build_guide.py
 GUIDE="Snapper_UserGuide.pdf"
 
 mkdir -p "$DIST"

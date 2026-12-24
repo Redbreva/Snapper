@@ -35,6 +35,8 @@ enum SnapshotRunner {
 
         let shots: [(String, DisplayMode, (GameScene) -> Void)] = [
             ("00_title.png", .modern, { _ in }),
+            ("06_title_bbc.png", .micro, { _ in }),
+            ("07_briefing.png", .modern, { $0.showBriefing = true }),
             ("01_gameplay_hires.png", .modern, { sc in
                 sc.game.startNewGame()
                 sc.game._setStateForTesting(

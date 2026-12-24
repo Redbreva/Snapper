@@ -391,4 +391,16 @@ final class SnapperCoreTests: XCTestCase {
         XCTAssertEqual(game.player.dx, -1)
         XCTAssertEqual(game.player.dy, 0)
     }
+
+    /// Play waits for the whole fanfare, whose notes last as long as the BBC's.
+    func testReadyLastsAsLongAsTheTune() {
+        XCTAssertEqual(SnapperAssets.readyTuneLength, 3.4, accuracy: 0.001)
+        let game = SnapperGame(highScores: tempScoreStore())
+        game.startNewGame()
+        XCTAssertEqual(game.mode, .ready)
+        for _ in 0..<Int(3.4 * 60) { game.update(dt: 1.0 / 60, input: InputState()) }
+        XCTAssertEqual(game.mode, .ready)
+        for _ in 0..<12 { game.update(dt: 1.0 / 60, input: InputState()) }
+        XCTAssertEqual(game.mode, .playing)
+    }
 }

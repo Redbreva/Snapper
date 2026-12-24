@@ -175,7 +175,7 @@ public final class SnapperGame: @unchecked Sendable {
         accumulator = 0
         if !readyTunePlayed {
             readyTunePlayed = true
-            stateTimer = 3.2 // Matches 43-note READY tune duration
+            stateTimer = SnapperAssets.readyTuneLength + 0.1
             pendingSounds.append(.readyTune)
         } else {
             stateTimer = 1.2

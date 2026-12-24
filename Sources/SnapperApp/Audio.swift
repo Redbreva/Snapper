@@ -38,8 +38,8 @@ final class AudioEngine: @unchecked Sendable {
         }
     }
 
-    /// 0 = title, 1 = playing, 2 = energized, 3 = paused
-    var musicState: Int = 0 {
+    /// 1 = playing, 2 = energized, 3 = no music: off the board, and while the fanfare plays
+    var musicState: Int = 3 {
         didSet {
             lock.lock()
             stateFlag = musicState
@@ -55,7 +55,7 @@ final class AudioEngine: @unchecked Sendable {
     private var enabledFlag = true
     private var musicFlag = true
     private var hiResFlag = true
-    private var stateFlag = 0
+    private var stateFlag = 3
 
     // BBC SN76489 chip voices (audio-thread-only)
     private struct SquareVoice {
@@ -86,6 +86,8 @@ final class AudioEngine: @unchecked Sendable {
         var modPhase: Double = 0
         var pan: Float = 0
         var isBell: Bool = false
+        /// A fanfare note, at full strength for its whole length as the BBC's are, rather than dying away.
+        var isHeld: Bool = false
     }
     private var synthVoices: [SynthVoice] = []
     private var pelletToggle = false
@@ -101,6 +103,7 @@ final class AudioEngine: @unchecked Sendable {
 
     // Hi-Res procedural arcade synthwave music
     private var songTime: Double = 0
+    private var songFade: Float = 0
     private var bassPhase: Double = 0
     private var bassLP: Float = 0
     private var arpPhase: Double = 0
@@ -169,6 +172,7 @@ final class AudioEngine: @unchecked Sendable {
                 tuneActive = true
                 tuneIndex = 0
                 tuneTimeLeft = 0
+                songTime = 0   // the music starts from its first bar when play does
             case .pellet:
                 guard sfxOn else { continue }
                 if isHiRes {
@@ -246,15 +250,15 @@ final class AudioEngine: @unchecked Sendable {
                         tuneIndex += 1
                         let isRest = (entry & 0x01) != 0
                         let durUnits = (entry & 0x02) != 0 ? 2 : 1
-                        let durSec = Double(durUnits) * 0.068
+                        let durSec = Double(durUnits) * SnapperAssets.readyTuneUnit
                         let pitch = entry & 0xFC
                         tuneTimeLeft = durSec
                         if !isRest {
                             let f1 = Self.bbcPitchToHz(pitch)
                             let f3 = Self.bbcPitchToHz(max(4, pitch - 0x30))
                             if isHiRes {
-                                synthVoices.append(SynthVoice(freq: f1, endFreq: f1, amp: 0.16, age: 0, dur: durSec * 1.1, phase: 0, modPhase: 0, pan: 0.25, isBell: true))
-                                synthVoices.append(SynthVoice(freq: f3, endFreq: f3, amp: 0.11, age: 0, dur: durSec * 1.1, phase: 0, modPhase: 0, pan: -0.25, isBell: false))
+                                synthVoices.append(SynthVoice(freq: f1, endFreq: f1, amp: 0.30, age: 0, dur: durSec * 0.92, phase: 0, modPhase: 0, pan: 0.25, isBell: true, isHeld: true))
+                                synthVoices.append(SynthVoice(freq: f3, endFreq: f3, amp: 0.21, age: 0, dur: durSec * 0.92, phase: 0, modPhase: 0, pan: -0.25, isBell: false, isHeld: true))
                             } else {
                                 ch1 = SquareVoice(freq: f1, endFreq: f1, amp: 0.18, phase: ch1.phase, age: 0, dur: durSec * 0.92)
                                 ch3 = SquareVoice(freq: f3, endFreq: f3, amp: 0.12, phase: ch3.phase, age: 0, dur: durSec * 0.92)
@@ -266,8 +270,9 @@ final class AudioEngine: @unchecked Sendable {
 
             if isHiRes {
                 // 1. Procedural arcade synthwave soundtrack (F4 toggle, zero square waves)
-                if musOn && mState != 3 {
-                    let bpm: Double = (mState == 2) ? 132.0 : (mState == 1 ? 116.0 : 96.0)
+                songFade += ((musOn && mState != 3 ? 1 : 0) - songFade) * 0.0006
+                if songFade > 0.001 {
+                    let bpm: Double = (mState == 2) ? 132.0 : 116.0
                     let beatLen = 60.0 / bpm
                     songTime += dt
                     let beat = songTime / beatLen
@@ -275,7 +280,7 @@ final class AudioEngine: @unchecked Sendable {
                     let stepInBar = Int(beat * 2.0) % 8
                     let stepFrac = (beat * 2.0).truncatingRemainder(dividingBy: 1.0)
 
-                    let musicGain: Float = (mState == 0) ? 0.16 : 0.19
+                    let musicGain: Float = 0.19 * songFade
 
                     // Warm filtered triangle bass
                     let bFreq = bassNotes[bar] * (stepInBar % 2 == 1 ? 2.0 : 1.0)
@@ -340,7 +345,8 @@ final class AudioEngine: @unchecked Sendable {
                         let f = v.freq + (v.endFreq - v.freq) * t
                         v.phase += f * dt
                         v.modPhase += f * 2.0 * dt
-                        let env = Float(min(1.0, v.age / 0.008) * exp(-t * 3.8))
+                        let env = Float(v.isHeld ? min(1.0, v.age / 0.004, (v.dur - v.age) / 0.008) * (1.0 - t * 0.35)
+                                                 : min(1.0, v.age / 0.008) * exp(-t * 3.8))
                         let sample: Float
                         if v.isBell {
                             let mod = sin(v.modPhase * twoPi) * 0.55 * (1.0 - t)

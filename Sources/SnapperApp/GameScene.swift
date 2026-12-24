@@ -33,6 +33,15 @@ final class GameScene {
     let input: InputManager
     let game: SnapperGame
     let vfx = VFXEngine()
+    /// A game that plays itself behind the title page. Nothing it scores is kept, and it makes no sound.
+    private lazy var titleGame: SnapperGame = {
+        let g = SnapperGame(highScores: game.highScores)
+        g.startNewGame()
+        return g
+    }()
+    private var titleTurn = 0.0
+    private var titleSteer = InputState()
+    private var showsTitleGame: Bool { game.mode == .title && !showBriefing }
     var controllerSession: BBCControllerSession { input.controllerSession }
 
     var displayMode: DisplayMode = .micro {
@@ -303,12 +312,12 @@ final class GameScene {
 
         let inp = input.currentInput(currentTravel: currentTravel)
         game.update(dt: dt, input: inp)
+        if showsTitleGame { stepTitleGame(dt: dt) }
 
         // Update music state
         switch game.mode {
-        case .paused: audio.musicState = 3
         case .playing: audio.musicState = game.energizerTimer > 0 ? 2 : 1
-        default: audio.musicState = 0
+        default: audio.musicState = 3
         }
 
         // Stereo-panned sound events (normalized -1..+1 from player X)
@@ -374,9 +383,26 @@ final class GameScene {
         frame.overlay = overlay.items
     }
 
+    /// Moves the game behind the title page: Snapper turns at random, and a new game starts when it is caught.
+    private func stepTitleGame(dt: Double) {
+        titleTurn -= dt
+        if titleTurn <= 0 {
+            titleTurn = 0.35
+            let way = Int.random(in: 0..<4)
+            titleSteer = InputState(left: way == 0, right: way == 1, up: way == 2, down: way == 3)
+        }
+        titleGame.update(dt: dt, input: titleSteer)
+        _ = titleGame.consumeSounds()
+        _ = titleGame.consumeHaptics()
+        if titleGame.mode != .playing && titleGame.mode != .ready { titleGame.startNewGame() }
+    }
+
     // MARK: - 2027 Hi-Res HDR Renderer
 
     private func renderHiRes(into frame: FrameData, layout: FrameLayout, pic: CGRect) {
+        let onTitle = showsTitleGame
+        frame.soft = onTitle
+        let game = onTitle ? titleGame : self.game
         let alpha = game.tickAlpha
         func interpPos(_ prev: (Int, Int), _ cur: (Int, Int)) -> (Double, Double) {
             // Avoid interpolating across tunnel screen wrap jumps
@@ -398,7 +424,7 @@ final class GameScene {
         bd.params = SIMD4(animTime, Float(game.level % 4), energized, game.mode == .dying ? 1.0 : 0.0)
         bd.res = SIMD4(Self.picW, Self.picH, 0, 0)
 
-        let showActors = (game.mode != .title && game.mode != .highScores && game.mode != .controls && !showBriefing)
+        let showActors = onTitle || (game.mode != .title && game.mode != .highScores && game.mode != .controls && !showBriefing)
         if showActors {
             // Light 0: Subtle Snapper golden floor reflection
             bd.setLight(0, pos: SIMD4(sx, sy, 52, 0.09), col: SIMD4(1.0, 0.78, 0.14, 1.0))
@@ -528,7 +554,7 @@ final class GameScene {
         vfx.draw(into: &additive)
 
         // 7. Sleek top HUD bar positioned cleanly above the y=717 outer neon border
-        if showActors {
+        if showActors && !onTitle {
             hud.text("SCORE", x: 30, y: 749, size: 12, align: .left, color: Self.bbcCyan)
             hud.text(String(format: "%06d", game.score), x: 30, y: 727, size: 21, align: .left, color: Self.bbcWhite)
 
@@ -572,10 +598,11 @@ final class GameScene {
 
     private func renderBBCMicro(into frame: FrameData, layout: FrameLayout, pic: CGRect) {
         frame.showPlayfield = true
+        let game = showsTitleGame ? titleGame : self.game
         game.canvas.renderRGBA(
             game: game,
             into: &frame.playfieldRGBA,
-            showHUD: (game.mode != .title && game.mode != .highScores && game.mode != .controls && !showBriefing)
+            showHUD: (self.game.mode != .title && game.mode != .highScores && game.mode != .controls && !showBriefing)
         )
         var overlay = SpriteBatch(atlas: renderer.atlas)
         let px0 = Float(pic.minX), py0 = Float(pic.minY)
@@ -584,7 +611,7 @@ final class GameScene {
         func toOverlay(_ mx: Float, _ my: Float) -> (Float, Float) {
             (px0 + (mx / 160.0) * pw, py0 + ((256.0 - my) / 256.0) * ph)
         }
-        if game.mode == .playing || game.mode == .ready || game.mode == .dying || game.mode == .levelComplete || game.mode == .paused {
+        if !showsTitleGame, game.mode == .playing || game.mode == .ready || game.mode == .dying || game.mode == .levelComplete || game.mode == .paused {
             let (sx, sy) = toOverlay(4, 10)
             overlay.text("SCORE:", x: sx, y: sy, size: 16 * (ph / 768.0), align: .left, color: Self.bbcCyan)
             for p in game.popups {
@@ -609,7 +636,9 @@ final class GameScene {
         let sc = ph / 768.0
         switch game.mode {
         case .title:
-            b.rect(x: cx - pw * 0.5, y: cy - ph * 0.5, w: pw, h: ph, color: color(0, 0, 0.03, hiRes ? 0.62 : 0.72))
+            if showBriefing || hiRes {
+                b.rect(x: cx - pw * 0.5, y: cy - ph * 0.5, w: pw, h: ph, color: showBriefing ? color(0, 0, 0.03, 0.72) : RGBA(0, 0, 0, TitleBackdrop.linearFade))
+            }
             if showBriefing {
                 drawBriefingPanel(into: &b, cx: cx, cy: cy, pw: pw, ph: ph)
             } else {
@@ -648,45 +677,39 @@ final class GameScene {
     }
 
     private func drawTitleOverlay(into b: inout SpriteBatch, cx: Float, cy: Float, pw: Float, ph: Float, hiRes: Bool) {
-        let sc = ph / 768.0
-        drawPanel(into: &b, cx: cx, cy: cy, w: pw * 0.72, h: ph * 0.76)
+        let sc = ph / 768.0, base = cy - ph * 0.5
+        func at(_ y: Float) -> Float { base + y * sc }
+        let panel = TitlePanel.Style.standard(bbc: !hiRes)
+        func backed(_ s: String, y: Float, size: Float, color c: RGBA) {
+            TitlePanel.line(into: &b, cx: cx, y: at(y), width: b.textWidth(s, size: size * sc), size: size * sc, scale: sc, style: panel)
+            b.text(s, x: cx, y: at(y), size: size * sc, align: .center, color: c)
+        }
 
-        b.text("ACORNSOFT  1982", x: cx, y: cy + ph * 0.295, size: 15 * sc, align: .center, color: Self.bbcCyan)
         if hiRes {
-            b.glowText("SNAPPER", x: cx, y: cy + ph * 0.175, size: 70 * sc, style: .display, align: .center, color: Self.bbcYellow, glowStrength: 0.9)
-            b.text("2027 HI-RES EDITION  -  VERSION 1.2", x: cx, y: cy + ph * 0.105, size: 15 * sc, align: .center, color: Self.bbcWhite)
+            let w: Float = 620 * sc, h = w * 280 / 1200
+            b.sprite("dot", x: cx, y: at(560), w: w * 1.3, h: h * 1.6, color: glow(Self.bbcYellow, 0.18))
+            b.sprite("logo", x: cx, y: at(560), w: w, h: h)
         } else {
-            b.text("SNAPPER", x: cx, y: cy + ph * 0.175, size: 68 * sc, style: .display, align: .center, color: Self.bbcYellow)
-            b.text("BBC MICRO MODE 2  -  VERSION 1.2", x: cx, y: cy + ph * 0.105, size: 15 * sc, align: .center, color: Self.bbcWhite)
+            let y = BBCTitle.yellow, g = BBCTitle.green
+            TitlePanel.bbcTitle("SNAPPER", into: &b, cx: cx, cy: at(560), width: 620 * sc, maxPixel: 13 * sc, scale: sc)
+            BBCTitle.draw("SNAPPER", into: &b, cx: cx, cy: at(560), width: 620 * sc, maxPixel: 13 * sc, rows: [y, y, y, y, g, g, g, g])
         }
+        backed("CLEAR THE MAZE.  CHASE THE GHOSTS.", y: 466, size: 17, color: Self.bbcCyan)
 
-        // Showcase hero sprites in Hi-Res title screen
-        if hiRes {
-            b.sprite("snapper_2", x: cx - 108 * sc, y: cy + ph * 0.032, w: 46 * sc, h: 46 * sc)
-            for (k, slot) in [3, 2, 1, 0].enumerated() {
-                let gx = cx + (-26 + Float(k) * 52) * sc
-                b.sprite("ghost_\(slot)_\((Int(animTime * 4) + k) & 1)", x: gx, y: cy + ph * 0.032, w: 42 * sc, h: 42 * sc, color: Self.ghostBodyTint)
-                b.sprite("eyes_0", x: gx, y: cy + ph * 0.032, w: 42 * sc, h: 42 * sc)
-            }
-        }
+        let bright = Int(animTime * 2) % 2 == 0
+        backed("PRESS SPACE OR F1 TO PLAY", y: 253, size: 22, color: bright ? Self.bbcYellow : Self.bbcYellow * 0.55)
 
-        b.text("SCORING", x: cx, y: cy - ph * 0.035, size: 17 * sc, align: .center, color: Self.bbcGreen)
-        let lines: [(String, String, RGBA)] = [
-            ("PELLET", "10 PTS", Self.bbcGreen),
-            ("POWER PELLET", "50 PTS", Self.bbcCyan),
-            ("GHOSTS (CHAIN)", "200 / 400 / 800 / 1600", Self.bbcMagenta),
-            ("BONUS FRUITS", "100 - 5000 PTS", Self.bbcYellow),
-        ]
-        for (i, row) in lines.enumerated() {
-            let y = cy - ph * (0.088 + Float(i) * 0.044)
-            b.text(row.0, x: cx - pw * 0.26, y: y, size: 15 * sc, align: .left, color: Self.bbcWhite)
-            b.text(row.1, x: cx + pw * 0.26, y: y, size: 15 * sc, align: .right, color: row.2)
+        let top = game.highScores.entries.prefix(3), first: Float = 176
+        if !top.isEmpty {
+            TitlePanel.rows(into: &b, cx: cx, first: at(first), last: at(first - Float(top.count - 1) * 25), width: 340 * sc, scale: sc, style: panel)
         }
-
-        b.text(String(format: "HIGH SCORE: %06d", game.highScores.highestScore), x: cx, y: cy - ph * 0.275, size: 17 * sc, align: .center, color: Self.bbcCyan)
-        if Int(animTime * 2.2) % 2 == 0 {
-            b.text("PRESS SPACE, F1 OR A TO START", x: cx, y: cy - ph * 0.335, size: 17 * sc, align: .center, color: Self.bbcYellow)
+        for (i, e) in top.enumerated() {
+            let y = at(first - Float(i) * 25)
+            b.text("\(i + 1).", x: cx - 146 * sc, y: y, size: 18 * sc, color: Self.bbcCyan)
+            b.text(String((e.name.isEmpty ? "---" : e.name).prefix(14)), x: cx - 106 * sc, y: y, size: 18 * sc, color: Self.bbcWhite)
+            b.text("\(e.score)", x: cx + 146 * sc, y: y, size: 18 * sc, align: .right, color: Self.bbcWhite)
         }
+        backed("F5 HIGH SCORES   ·   F6 CONTROLS   ·   F7 BRIEFING", y: 58, size: 13, color: Self.bbcWhite)
     }
 
     private func drawHighScoresPanel(into b: inout SpriteBatch, cx: Float, cy: Float, pw: Float, ph: Float) {
@@ -740,23 +763,33 @@ final class GameScene {
 
     private func drawBriefingPanel(into b: inout SpriteBatch, cx: Float, cy: Float, pw: Float, ph: Float) {
         let sc = ph / 768.0
-        drawPanel(into: &b, cx: cx, cy: cy, w: pw * 0.74, h: ph * 0.70)
-        b.text("HOW TO PLAY", x: cx, y: cy + ph * 0.25, size: 30 * sc, align: .center, color: Self.bbcYellow)
+        drawPanel(into: &b, cx: cx, cy: cy, w: pw * 0.74, h: ph * 0.84)
+        b.text("HOW TO PLAY", x: cx, y: cy + ph * 0.34, size: 30 * sc, align: .center, color: Self.bbcYellow)
         let lines = [
             "Clear all 206 pellets and 4 flashing corner",
             "power pellets while dodging the four ghosts.",
             "",
             "Power pellets turn ghosts blue so Snapper",
-            "can chase them down for 200, 400, 800 and",
-            "1600 bonus points. Eaten eyes race home!",
+            "can chase them down. Eaten eyes race home!",
             "",
             "Side tunnels wrap across the maze. Watch",
             "for bonus fruit appearing below the pen.",
-            "Toggle 2027 Hi-Res / 1982 BBC with F12.",
         ]
         for (i, line) in lines.enumerated() {
-            b.text(line, x: cx, y: cy + ph * (0.15 - Float(i) * 0.044), size: 15 * sc, align: .center, color: Self.bbcWhite)
+            b.text(line, x: cx, y: cy + ph * (0.26 - Float(i) * 0.042), size: 15 * sc, align: .center, color: Self.bbcWhite)
         }
-        b.text("F7 / ESC / B TO RETURN", x: cx, y: cy - ph * 0.29, size: 15 * sc, align: .center, color: Self.bbcCyan)
+        b.text("SCORING", x: cx, y: cy - ph * 0.105, size: 18 * sc, align: .center, color: Self.bbcGreen)
+        let scoring: [(String, String, RGBA)] = [
+            ("PELLET", "10", Self.bbcGreen),
+            ("POWER PELLET", "50", Self.bbcCyan),
+            ("GHOSTS, ONE AFTER ANOTHER", "200 / 400 / 800 / 1600", Self.bbcMagenta),
+            ("BONUS FRUIT", "100 - 5000", Self.bbcYellow),
+        ]
+        for (i, row) in scoring.enumerated() {
+            let y = cy - ph * (0.158 + Float(i) * 0.044)
+            b.text(row.0, x: cx - pw * 0.30, y: y, size: 15 * sc, align: .left, color: Self.bbcWhite)
+            b.text(row.1, x: cx + pw * 0.30, y: y, size: 15 * sc, align: .right, color: row.2)
+        }
+        b.text("F7 / ESC / B TO RETURN", x: cx, y: cy - ph * 0.365, size: 15 * sc, align: .center, color: Self.bbcCyan)
     }
 }

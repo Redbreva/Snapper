@@ -1,4 +1,4 @@
-# Snapper — v1.2 (2027 Hi-Res & BBC Micro Edition for macOS)
+# Snapper — v1.3 (2027 Hi-Res & BBC Micro Edition for macOS)
 
 A native macOS port of **Snapper**, Jonathan Griffiths' 1982 Acornsoft classic for the BBC Micro. Play it with sculpted neon-bevel 2027 Hi-Res HDR artwork, or press **F12** at any time for the authentic 1982 BBC Micro MODE 2 look and sound.
 
@@ -14,7 +14,13 @@ Steer Snapper around the neon corridor maze to clear all **206 pellets** and all
 2. **Bonus Fruit:** Periodically appears beneath the central pen for **100** to **5000** points.
 3. **Side Tunnels:** Leave through the left or right tunnel to wrap immediately to the opposite side.
 
-## What's New in v1.2
+## What's New in v1.3
+
+- **A new title page**, like the other games in the series: the title, how to start and the best three scores, over the maze.
+- **The Hi-Res fanfare keeps the BBC's timing**: the **READY!** tune now has the same notes and lengths in both pictures.
+- **No music on the title page**: the Hi-Res title is silent, as on the BBC. The music starts with the game.
+
+## What Was New in v1.2
 
 - **The game starts in the BBC Micro picture the first time** you play, in place of Hi-Res. After that it starts in whichever you last chose with `F12`, as before; a choice you have already saved is kept.
 

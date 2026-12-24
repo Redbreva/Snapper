@@ -1,6 +1,6 @@
 ---
 title: Snapper
-subtitle: macOS Native Edition — Version 1.2
+subtitle: macOS Native Edition — Version 1.3
 cover: images/01_gameplay_hires.png
 cover_alt: Snapper 2027 Hi-Res Edition
 palette: 040B26 1E6BFF FCE820
@@ -44,7 +44,7 @@ The game runs in a crisp **4:3 picture (1024 × 768)** above a strip of twelve r
 | F1 | **PLAY** from the title screen; **RESUME** when paused |
 | F2 | **PAUSE** and resume gameplay |
 | F3 | **SOUND** effects on / off |
-| F4 | **MUSIC** on / off (2027 Hi-Res mode) |
+| F4 | **MUSIC** on / off (2027 Hi-Res mode, during play) |
 | F5 | **HI-SCORES:** view the Top Eight score table |
 | F6 | **CONTROLS:** view keyboard and controller bindings |
 | F7 | **BRIEFING:** quick rules and scoring summary |

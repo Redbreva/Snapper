@@ -1,4 +1,5 @@
 import AppKit
+import BBCFrame
 import CoreGraphics
 import CoreText
 import Foundation
@@ -120,6 +121,11 @@ final class Atlas {
             _ = packRGBA(name: "fruit_\(i)", w: 128, h: 128, data: HiResArtwork.renderFruit(index: i))
         }
 
+        let title = TitleLogo.Style(fade: [(0, CGColor(srgbRed: 1, green: 1, blue: 0.85, alpha: 1)), (0.42, CGColor(srgbRed: 1, green: 0.9, blue: 0.2, alpha: 1)), (0.6, CGColor(srgbRed: 0.55, green: 0.92, blue: 0.22, alpha: 1)), (1, CGColor(srgbRed: 0.05, green: 0.5, blue: 0.3, alpha: 1))], glow: CGColor(srgbRed: 0.6, green: 1, blue: 0.3, alpha: 1))
+        if let logo = TitleLogo.pixels("SNAPPER", width: 1200, height: 280, style: title) {
+            _ = packRGBA(name: "logo", w: 1200, h: 280, data: logo)
+        }
+
         // Crisp ASCII glyphs for both font styles
         for style in FontStyle.allCases {
             var table: [Character: GlyphInfo] = [:]
@@ -127,7 +133,7 @@ final class Atlas {
             let ascent = CTFontGetAscent(font)
             let descent = CTFontGetDescent(font)
             let pad: CGFloat = 4
-            for code in 32...126 {
+            for code in Array(32...126) + [0xB7] {
                 guard let scalar = UnicodeScalar(code) else { continue }
                 let ch = Character(scalar)
                 let str = NSAttributedString(string: String(ch), attributes: [
